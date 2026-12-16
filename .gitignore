@@ -8,3 +8,9 @@ __pycache__/
 *.csv
 .venv/
 .ruff_cache/
+
+film/temp/
+film/vox/
+film/fonts/
+film/frames.json
+film/plan.json

@@ -86,3 +86,7 @@ python verify.py steps.mp4 --all --history history.npz
 优先选用完整原片或原始 PNG。裁剪、播放器按钮、弹幕或平台重压可能破坏数据。严格校验失败就请换用原文件。
 
 代码采用 [MIT 许可证](LICENSE)。MNIST 数据及所用第三方库保留各自的权利和许可。
+
+## 影片怎样制作
+
+[film 目录](film/README.md) 收录慢讲版的 32 个镜头、字幕、旁白稿、混音及渲染代码。只复验模型时无需安装渲染依赖。
