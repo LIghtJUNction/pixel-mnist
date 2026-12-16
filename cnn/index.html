@@ -1,0 +1,114 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline'; media-src blob:; img-src blob: data:"><title>一条视频，一个卷积网络</title>
+<style>
+*{box-sizing:border-box}body{background:#0a0b13;color:#fcf8f1;margin:5vh auto;max-width:850px;padding:22px;font:16px/1.55 system-ui,sans-serif}small,output,b{color:#ffbc64}small{letter-spacing:.16em}h1{font-size:clamp(30px,5vw,48px);line-height:1.2;margin:14px 0}p{color:#b1b3c6}button,label{cursor:pointer;background:#292936;color:white;font:inherit;border:0;padding:.6em 1em;border-radius:8px;display:inline-block;margin:3px 0}label{background:#ffbc64;color:black;font-weight:bold}button:disabled{opacity:.45}section{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin:20px 0;border-top:1px solid #464251;padding-top:20px}canvas{width:100%;aspect-ratio:1;touch-action:none;background:#000;border-radius:12px;border:1px solid #494857;cursor:crosshair}output{display:block;font:bold 82px/1.1 system-ui}#stats{font:13px/1.9 monospace}i{display:inline-block;height:8px;background:#95dbff;margin:0 8px;border-radius:4px}#msg{overflow-wrap:anywhere}#hash{word-break:break-all;font:13px monospace;color:#adaec5}#line{height:5px;background:#292936;margin:20px 0}#bar{height:100%;background:#ffbc64;width:0}a{color:#95dbff}video{width:95px;position:fixed;left:-200px} @media(max-width:600px){body{margin:0 auto;padding:18px}section{grid-template-columns:1fr;gap:8px}#pad{max-width:290px}output{font-size:60px}#stats{line-height:1.6}}
+</style>
+<small>PIXEL MNIST　 /　 CNN 02</small><h1>把视频变成手写识别器</h1>
+<p>选择《这条视频藏着一个卷积网络》原片。解码和识别都在你的浏览器里进行。页面不会上传视频或笔迹。</p>
+<label>选择视频<input type=file id=file accept="video/mp4,video/*" hidden></label> <button id=save disabled>导出模型</button>
+<div id=line><div id=bar></div></div><div id=msg>等待载入模型 · 143 页数据 + 12 页纠错</div><div id=hash></div>
+<section><div><canvas id=pad width=280 height=280></canvas><br><button id=clear>清空重写</button> <button id=example>片中的 3</button></div><div>识别结果<output id=answer>—</output><div id=stats>可以在黑色画布上写一个数字。</div></div></section>
+<details><summary>怎样验证？</summary><p>每块灰色对应两位。每页停留十帧，包含 760 字节和 8 字节页头及校验。检验 CRC32 后按页号重组，每组最多恢复一个缺页。程序只接受与本片 SHA-256 完全相同的权重。若平台添加水印或裁切，建议换原片。只支持本次 30 fps 的 CNN 版本。</p><p>两层 3×3 卷积各自接 ReLU 和最大池化。800 个值进入 128 维隐藏层，最后得到 10 个原始分数。分数越大越像。画板会先按包围盒缩放并居中，画面中的示例直接使用 28×28 原输入。</p></details><p><a href="https://github.com/LIghtJUNction/pixel-mnist/tree/main/cnn">MIT · 训练、视频编码和解码源码</a></p>
+<video id=film muted playsinline preload=auto></video>
+<script>
+const $=id=>document.getElementById(id), v=$('film'), pad=$('pad'),ctx=pad.getContext('2d',{willReadFrequently:true}), target='e172a4c8c22fd82c9a3c97cf7e2bdddb6c9399c5c9e56660358536539e8fa4ab';
+const tmp=document.createElement('canvas'), g=tmp.getContext('2d',{willReadFrequently:true});
+tmp.width=960;tmp.height=320;
+const crc=Uint32Array.from({length:256},(_,n)=>{for(let i=0;i<8;i++)n=(n>>>1)^((n&1)?0xedb88320:0);return n>>>0});
+function page(){
+ g.drawImage(v,v.videoWidth/18,v.videoHeight*1160/1920,v.videoWidth*8/9,v.videoHeight/6,0,0,960,320);
+ const pix=g.getImageData(0,0,960,320).data,out=new Uint8Array(768);
+ for(let i=0;i<3072;i++){
+  const a=((Math.floor(i/96)*10+5)*960+(i%96)*10+5)*4;
+  let s=0;for(let j of [-7680,0,7680])for(let k of [-8,0,8])s+=pix[a+j+k+1];
+  const val=Math.min(3,Math.max(0,Math.round((s/9-24)/68)));
+  out[i>>2]=(out[i>>2]<<2)|val;
+ }
+ let z=0xffffffff;for(let i=0;i<764;i++)z=(z>>>8)^crc[(z^out[i])&255];
+ if(((~z)>>>0)===new DataView(out.buffer).getUint32(764,true)&&out[0]===67&&out[1]===78&&out[2]===78&&out[3]<155)return out;
+}
+function once(type){return new Promise((ok,fail)=>{
+ const stop=()=>{clearTimeout(timer);v.removeEventListener('error',bad);v.removeEventListener(type,yes)};
+ const bad=()=>{stop();fail(Error('视频读取失败，请使用支持 H.264 的浏览器和原片'))};
+ const yes=()=>{stop();ok()};const timer=setTimeout(bad,12000);
+ v.addEventListener(type,yes);v.addEventListener('error',bad);
+})}
+let url,params,bytes;
+$('file').onchange=async ev=>{
+ const f=ev.target.files[0];if(!f)return;
+ ev.target.disabled=true;$('save').disabled=true;params=bytes=null;infer();$('hash').textContent='';$('bar').style.width='0%';
+ try{
+  if(url)URL.revokeObjectURL(url);
+  $('msg').textContent='正在读取视频…';let loaded=once('loadeddata');v.src=url=URL.createObjectURL(f);await loaded;
+  if(Math.abs(v.videoWidth/v.videoHeight-9/16)>.005)throw Error('请使用未裁剪的竖屏原片');
+  let rows=[],total=0,fix=0;
+  for(let j=0;j<Math.min(465,Math.floor(v.duration*3));j++){
+   if(rows[j%155])continue;
+   const ready=once('seeked');v.currentTime=(j+.5)/3;await ready;
+   let p=page();if(p&&!rows[p[3]]){rows[p[3]]=p.slice(4,764);if(p[3]<143)total++}
+   $('msg').textContent='已读取 '+total+' / 143 页数据　·　视频 '+v.currentTime.toFixed(1)+' 秒';
+   $('bar').style.width=total*100/143+'%';
+   if(total===143)break;
+   if(j%155===154){
+    for(let k=0;k<12;k++){
+     if(!rows[143+k])continue;
+     let b=rows[143+k].slice(),lost=[];
+     for(let r=k*12;r<Math.min(k*12+12,143);r++){
+      if(!rows[r])lost.push(r);else for(let l=0;l<760;l++)b[l]^=rows[r][l]
+     }
+     if(lost.length===1){rows[lost[0]]=b;total++;fix++}
+    }
+    if(total===143)break;
+    if(total===0)throw Error('没有识别到数据页。请选择 CNN 版完整原片。')
+   }
+  }
+  if(total!==143)throw Error('缺少 '+(143-total)+' 页，请换用原片');
+  let b=new Uint8Array(143*760);for(let i=0;i<143;i++)b.set(rows[i],760*i);b=b.slice(0,108650);
+  if(!crypto.subtle)throw Error('需要 HTTPS 或本地浏览器打开此网页');
+  let sha=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),x=>x.toString(16).padStart(2,'0')).join('');
+  if(sha!==target)throw Error('模型校验不匹配，停止推理');
+  bytes=b;let n=0;
+  params=[144,16,4608,32,102400,128,1280,10].map(len=>{
+   const scale=new DataView(b.buffer).getFloat32(n,true);n+=4;
+   const w=Float32Array.from(new Int8Array(b.buffer,n,len),x=>x*scale);n+=len;return w;
+  });
+  $('msg').textContent='校验通过 · 108,618 个参数 · 补回 '+fix+' 页';$('hash').textContent='SHA-256　'+sha;
+  $('save').disabled=false;$('bar').style.width='100%';infer()
+ }catch(e){$('msg').textContent=e.message}
+ finally{ev.target.disabled=false;ev.target.value=''}
+};
+$('save').onclick=()=>{if(!bytes)return;let link=document.createElement('a');link.href=URL.createObjectURL(new Blob([bytes]));link.download='decoded.bin';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),3000)};
+function conv(a,h,c,num,w,b){
+ const m=(h-2)>>1,out=new Float32Array(num*m*m);
+ for(let j=0;j<num;j++)for(let y=0;y<2*m;y++)for(let x=0;x<2*m;x++){
+  let s=b[j],k=j*c*9;
+  for(let l=0;l<c;l++)for(let r=0;r<3;r++)for(let t=0;t<3;t++)s+=a[(l*h+y+r)*h+x+t]*w[k++];
+  let i=(j*m+(y>>1))*m+(x>>1);if(s>out[i])out[i]=s
+ }return out
+}
+function linear(a,w,b,relu){return Array.from(b,(s,j)=>{for(let i=0;i<a.length;i++)s+=a[i]*w[j*a.length+i];return relu?Math.max(0,s):s})}
+let input;
+function infer(){
+ $('answer').textContent='—';$('stats').textContent='在画布上写一个数字';
+ if(!input||!params)return;
+ let p=params,a=conv(input,28,1,16,p[0],p[1]);a=conv(a,13,16,32,p[2],p[3]);
+ let z=linear(linear(a,p[4],p[5],true),p[6],p[7],false),mx=Math.max(...z),mn=Math.min(...z);
+ $('answer').textContent=z.indexOf(mx);
+ $('stats').innerHTML=z.map((n,j)=>j+' <i style="width:'+Math.round(60*(n-mn)/Math.max(.001,mx-mn))+'%;background:'+(mx===n?'#ffbc64':'#87ccea')+'"></i>'+n.toFixed(2)).join('<br>')
+}
+let down=false,example=false;
+function clear(){ctx.fillStyle='#000';ctx.fillRect(0,0,280,280);example=false;input=null;infer()}
+$('clear').onclick=clear;
+$('example').onclick=()=>{clear();example=true;input=Float32Array.from(atob('AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB50rNrs7Oi2TgAAAAAAAAAAAAAAAAAAAAADXND///////////+3CwAAAAAAAAAAAAAAAAA41f//////9dbT5v///4IAAAAAAAAAAAAAAAB0/P//zY9UKQMAAABF5f/lAAAAAAAAAAAAAAAB7PGHJQAAAAAAAAAAANj/1gAAAAAAAAAAAAAAABoMAAAAAAAAAAAAAFT//30AAAAAAAAAAAAAAAAAAAAAAAAAAAAAABnn/84GAAAAAAAAAAAAAAAAAAAAAAAAAAAAACjP//c1AAAAAAAAAAAAAAAAAAAAAAAAAAAAK5D5//I/AAAAAAAAAAAAAAAAAAAAAAAAAAlbuP///8woAAAAAAAAAAAAAAAAAAAAAAAAAD/s////////9cVfAAAAAAAAAAAAAAAAAAAAAACN/////////////4oAAAAAAAAAAAAAAAAAAAAAC2eEhIVlRVR56v/+MwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADf//5sAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAL//+5AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHv//tQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHf//38AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAC/0//0mAAAAAAAAAAAAAAAAAAAAAAAAAAAAADfn//+PAAAAAAAAAAAAAACNZAAAAAAAAAAAC4X5///DBwAAAAAAAAAAAAAAg/+aFwAAAAAXaub///+7DQAAAAAAAAAAAAAAAAOX//vEn5XC+/////V7BAAAAAAAAAAAAAAAAAAAAF3h////////7p4eAAAAAAAAAAAAAAAAAAAAAAAABkeMpqh7TwkAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=='),x=>x.charCodeAt(0)/255);
+ input.forEach((n,i)=>{ctx.fillStyle='rgb('+Array(3).fill(Math.round(n*255)).join(',')+')';ctx.fillRect(i%28*10,Math.floor(i/28)*10,10,10)});infer()};
+function point(e){let s=pad.getBoundingClientRect();return [(e.clientX-s.left)*280/s.width,(e.clientY-s.top)*280/s.height]}
+function classify(){
+ let a=ctx.getImageData(0,0,280,280).data,l=280,r=0,t=280,b=0;
+ for(let y=0;y<280;y++)for(let x=0;x<280;x++)if(a[4*(y*280+x)]>32){l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,y);b=Math.max(b,y)}
+ let size=Math.max(r-l+1,b-t+1);if(size<10)return;
+ let c=document.createElement('canvas');c.width=c.height=28;let d=c.getContext('2d');d.imageSmoothingQuality='high';d.drawImage(pad,l,t,r-l+1,b-t+1,14-10*(r-l+1)/size,14-10*(b-t+1)/size,20*(r-l+1)/size,20*(b-t+1)/size);
+ input=Float32Array.from(d.getImageData(0,0,28,28).data.filter((_,i)=>i%4===0),x=>x/255);infer()
+}
+pad.onpointerdown=e=>{if(example)clear();pad.setPointerCapture(e.pointerId);down=true;ctx.strokeStyle='white';ctx.lineWidth=24;ctx.lineCap='round';ctx.lineJoin='round';ctx.beginPath();ctx.moveTo(...point(e))};
+pad.onpointermove=e=>{if(down){ctx.lineTo(...point(e));ctx.stroke()}};
+pad.onpointerup=pad.onpointercancel=()=>{down=false;classify()};$('example').click();
+</script></html>
