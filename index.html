@@ -1,0 +1,424 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob: data:; media-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>像素放大镜 · 这条视频就是模型</title>
+<style>
+:root{--bg:#f5f2e6;--ink:#131210;--red:#d9320f;--line:#aaa89f;--gray:#5f5d54}
+*{box-sizing:border-box}body{margin:0 auto;padding:26px clamp(15px,4vw,50px) 40px;max-width:1130px;font:15px/1.55 system-ui,"Noto Sans CJK SC","PingFang SC","Microsoft Yahei",sans-serif;color:var(--ink);background:var(--bg)}
+b{font-weight:800}p,h1,h2{margin:0}header,.flex,.bar{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header{border-top:5px solid var(--ink);padding:10px 0 15px}h1{font-size:clamp(31px,4vw,52px);letter-spacing:-.055em;line-height:1.12;font-weight:1000;margin:6px 0 9px}
+h2{font-size:20px;letter-spacing:-.04em;font-weight:900}h2 i{font-size:14px;margin-right:10px;font-style:normal}
+em,i{color:var(--red);font-style:normal}.sub,small{font-size:13px;color:var(--gray)}
+.mono,.num,i,output{font-family:ui-monospace,"SFMono-Regular",Consolas,monospace;font-variant-numeric:tabular-nums}
+.eyebrow{font-size:11px;letter-spacing:.12em;font-weight:700}.eyebrow:before{content:"";display:inline-block;background:var(--red);height:10px;width:10px;margin-right:7px}
+button,.file{background:transparent;color:var(--ink);font-size:14px;border:1px solid #9e9b91;padding:8px 11px;cursor:pointer;border-radius:3px;font-weight:650;white-space:nowrap;line-height:1.4}
+.file{background:var(--red);border-color:var(--red);color:white;padding:13px 20px;font-weight:800;font-size:16px;display:inline-block}
+button:disabled,input:disabled{opacity:.48;cursor:default}button:not(:disabled):hover,.file:hover,button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+input:focus-visible,button:focus-visible,.file:focus-within{outline:3px solid #ff753b;outline-offset:3px}
+#file{width:1px;height:1px;overflow:hidden;clip-path:inset(50%);position:absolute}
+#msg{font-size:14px;font-weight:650;min-height:40px;border-block:1px solid var(--ink);padding:8px 0;overflow-wrap:anywhere}#msg.error{color:var(--red)}
+main{display:grid;grid-template-columns:1fr 1fr;gap:clamp(20px,4vw,56px);margin:18px 0}
+section{min-width:0} .bar{margin-bottom:14px} #grid{display:block;width:100%;background:#101010;aspect-ratio:840/540}
+#slot{width:100%;margin:0}#readout{height:16px;line-height:16px;font-size:12px;color:var(--gray);margin:9px 0}
+input[type=range]{accent-color:var(--red);width:100%;margin:3px 0 5px;min-width:40px;cursor:pointer;min-height:27px}
+.times,.examples{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.times button,.examples button{padding:8px 2px;font-size:13px}
+.timeline{padding-top:8px}.timeline .num{font-weight:700;font-size:14px}
+#info{font-size:13px;color:var(--gray)}
+#pad{display:block;background:#0c0c0c;width:100%;height:auto;touch-action:none;cursor:crosshair}#padwrap{position:relative;min-width:0}#hint{position:absolute;inset:0;display:grid;place-items:center;color:#ccc;pointer-events:none;font-weight:500}
+.pair{display:grid;grid-template-columns:1.23fr .94fr;gap:14px;align-items:stretch;margin-bottom:12px}.output{display:flex;flex-direction:column;justify-content:space-between;text-align:center;border-block:1px solid var(--ink);padding:10px 0}
+#digit{font:bold clamp(90px,11vw,145px)/.94 Arial,sans-serif;color:var(--red);letter-spacing:-.07em;margin:0 .07em 0 0}
+#bestname{font-size:13px;margin-bottom:3px}#best{font-size:17px;font-weight:bold}
+.scoregrid{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin:10px 0 13px}.scoregrid div{padding:4px 0 7px;text-align:center;border-top:1px solid var(--line)}
+.scoregrid b{display:block;font:700 20px/1.4 Arial}.scoregrid span{font-size:13px}.scoregrid div.win{color:var(--red);border-top:3px solid var(--red);padding-top:2px;font-weight:700}
+.panel{margin:18px 0 0;padding-top:12px;border-top:1px solid var(--ink)}.panel h2{font-size:17px}
+#slotVal{color:var(--red);font-size:24px;font-weight:800}#slotNote{font-size:13px}.bottom{margin-top:8px}
+#thumb{max-height:112px;width:63px;height:112px;object-fit:contain;background:#191917}#media{display:none}#source{display:flex;align-items:center;gap:16px;margin-top:15px}
+#source[hidden],[hidden],#hint[hidden]{display:none}
+#source div{min-width:0;overflow-wrap:anywhere}#filename{font-size:13px;margin-bottom:5px}
+footer{border-top:3px solid var(--ink);padding:12px 0;line-height:1.7;font-size:14px}
+summary{cursor:pointer;font-weight:800}details p{margin-top:8px;max-width:52em}body.drag:after{content:"松手读取视频或图片";position:fixed;inset:0;display:grid;place-items:center;color:white;background:#d9320fea;pointer-events:none;font-weight:900;font-size:28px}
+@media(max-width:740px){body{padding-top:15px}header{flex-wrap:wrap;padding:9px 0 12px}.file{width:100%;text-align:center;padding:9px}main{display:flex;flex-direction:column;gap:15px;margin:10px 0 12px}#source{display:none}#msg{font-size:13px}.bar{margin-bottom:8px}.panel{margin-top:12px}#grid{max-height:245px;object-fit:contain}.preview{max-width:390px;margin:auto} .timeline{padding-top:1px}#readout{font-size:11px}.output{padding:7px 0}.times button,.examples button{font-size:12px}h2{font-size:18px}.pair{grid-template-columns:1.15fr 1fr}#digit{font-size:clamp(72px,23vw,132px)} #slotNote{font-size:12px}.scoregrid span{font-size:12px}}
+#transport{margin-top:10px;display:flex;align-items:center;gap:6px}#transport[hidden],.times[hidden]{display:none}#transport button{padding:8px 10px;flex:1}#goto{width:72px;border:1px solid var(--line);background:transparent;padding:8px;color:inherit;font:16px monospace}
+#readout {height:auto;flex-wrap:wrap;row-gap:6px}#miniGuess{display:none;color:var(--red);font-size:14px}
+@media(max-width:740px){#miniGuess{display:inline-block}#mode{font-size:11px}#readout{font-size:12px}#transport button{font-size:12px;padding:8px 4px}}
+#watch{padding:5px 12px;color:var(--red);border-color:var(--red);margin-top:2px}
+#watch:enabled:hover,#watch.on{background:var(--red);color:white}
+#lensPanel{display:flex;gap:15px;align-items:center;margin:10px 0}#lensPanel[hidden]{display:none}#lens{width:36%;max-width:161px;height:auto;image-rendering:auto}#lensPanel div{min-width:0}#value{font-size:15px;font-weight:700;margin:4px 0}#math{font-size:14px}#scaleTitle{font-size:13px;color:var(--gray)}
+#lensPanel p{line-height:1.5;margin:4px 0}#msg{font-size:13px}
+</style></head>
+<body><header><div><div class="eyebrow mono">PIXEL / 40 &nbsp; &nbsp; MNIST</div>
+<h1>像素<em>放大镜</em></h1><p class="sub">导入原帧，试着让同一张 7 变成 9。也可以自己写。</p></div>
+<label class="file"><input type="file" id="file" accept="video/*,image/*,.mp4,.png,.jpg">选择视频或图片 &nbsp;↗</label></header>
+<div id="msg" role="status">请拖入《这条视频就是模型》慢讲版，或选择一张完整原帧。全程离线。</div>
+<main>
+<section><div class="bar"><h2><i>01</i>还原字模</h2><b class="num" id="step">STEP &nbsp; —</b></div>
+<div class="preview"><canvas id="grid" width="840" height="540" aria-label="由画面还原的四十张字模，橙色描边表示最接近的一张"></canvas></div>
+<div class="flex" id="readout"><span id="hash">CRC32 &nbsp; —</span><span id="mode">等待画面</span><b id="miniGuess">预测 —</b></div>
+<div class="timeline" id="timeline">
+<div class="flex"><button id="watch" disabled>▶ 看它学</button><output id="secs">—</output></div>
+<input type="range" id="time" value="0" min="0" max="6303" step="1" aria-label="逐帧检查" disabled>
+<div class="times" id="cuts"><button data-t="127.40000">随机起点</button><button data-t="144.40000">第 75 步</button><button data-t="180.66667">改一格</button><button data-t="210.10000">最终模型</button></div>
+<div id="transport" hidden><button id="prev" aria-label="后退一帧">−1</button><input id="goto" type="number" min="0" max="3600" step="1" value="3600" aria-label="输入任意训练步数"><button id="jump">定位步数</button><button id="next" aria-label="前进一帧">+1</button><button id="last">最后一步</button></div>
+</div>
+<div class="panel"><div class="flex"><h2>动手改一格</h2><output id="slotVal">— / 7</output></div>
+<p class="sub">数字 7 的第 4 张字模 · 第 5 行第 7 列</p>
+<div id="lensPanel" hidden><canvas id="lens" width="256" height="256"></canvas><div><b id="scaleTitle">原帧像素</b><div id="value" class="mono"></div><p id="math"></p><p class="sub">放大图保留原帧，滑块只改副本。</p></div></div>
+<input aria-label="将指定权重调整至该亮度级别" id="slot" type="range" min="0" max="7" step="1" value="0" disabled>
+<div class="flex bottom"><span id="slotNote">选最终模型，把 6 拖到 0。</span><button id="undo" disabled>恢复原值</button></div></div>
+<div id="source" hidden><canvas id="thumb" width="180" height="320"></canvas><div><b id="filename"></b><p id="info"></p><p class="sub">橙框标出获胜字模，黄点标出实验格。</p></div></div>
+</section>
+<section><div class="bar"><h2><i>02</i>写一个数字</h2><span class="sub" id="inputType">片中样本 7</span></div>
+<div class="pair"><div id="padwrap"><canvas id="pad" width="336" height="336" aria-label="在黑色方块中书写一个数字"></canvas><span id="hint" hidden>在这里写</span></div>
+<div class="output"><b>模型认成了</b><div id="digit" aria-live="polite">—</div><div><p id="bestname">等待模型</p><output id="best">—</output></div></div></div>
+<div class="examples"><button data-i="0" class="on">片中的 7</button><button data-i="1">新写的 3</button><button data-i="2">错例 9</button><button id="clear">清空手写</button></div>
+<div class="panel"><div class="flex"><h2>每类最小的平方距离</h2><span class="sub">越小越像</span></div><div class="scoregrid mono" id="scores"></div></div>
+<div class="panel"><div class="flex"><h2>导出权重</h2><button id="save" disabled>保存 JSON ↓</button></div>
+<p class="sub" id="exportnote" style="margin-top:9px">输入保留不变，切换时间就能让早期模型再答一次。改值只影响本地副本。</p></div>
+</section>
+</main>
+<footer><details><summary>这一帧怎样变成模型？</summary>
+<p>每张字模由 14 × 14 格组成。原片的每一格有 8 × 8 个像素，取亮度、减 8、再除以 34，四舍五入为 0 至 7。除以 7 后就得到实际权重。画面下的校验带能帮助恢复轻微的压缩误差。权重校验失败时，页面会停止推理。</p>
+<p>将输入的笔迹居中、校正倾斜、缩到 14 × 14 后，与 40 张字模逐格相减，平方再求和。距离最小的那张决定预测结果。每类保留 4 张字模，橙框标出最相似的一张，黄点标出实验格。</p>
+<p>使用慢讲版时，先选“最终模型”，保留片中的 7，把滑块从 6 拖至 0，最像的数字会变成 9。这个例子是从会翻转的样本中选出的。点击“恢复原值”再测一次。“看它学”从视频中抽取训练帧，每秒按 30 帧定位。若载入的是 3,601 帧逐步版，可从第 0 步逐帧走到 3,600 步。</p>
+<p>本页只内置三张测试输入和算法。MNIST 样本来自测试集下标 1164 与 62，另有手写轨迹生成的 3。浏览器只在本机读取文件，页面没有网络连接。重载即清空。</p>
+</details></footer>
+<video id="media" muted playsinline preload="auto"></video>
+<script>
+'use strict';
+// A checksum-valid model can come only from pixels in a user-selected source.
+const range=(x,lo,hi)=>Math.min(hi,Math.max(lo,x));
+const table=Uint32Array.from({length:256},(_,i)=>{
+  for(let k=0;k<8;k++)i=(i>>>1)^((i&1)?0xedb88320:0);
+  return i>>>0;
+});
+function crc(q) {
+  let z=0xffffffff;
+  for(const v of q)z=(z>>>8)^table[(z^v)&255];
+  return (z^0xffffffff)>>>0;
+}
+function hex(z){return z.toString(16).padStart(8,'0').toUpperCase()}
+const N=8191,K=7840,T=68,exp=new Uint16Array(N*2),log=new Uint16Array(8192);
+for(let j=0,v=1;j<N;j++){
+  exp[j]=exp[j+N]=v; log[v]=j;
+  v*=2;if(v&8192)v^=0x201b;
+}
+const toNum=bits=>bits.reduce((s,b)=>s*2+b,0);
+function recover(q,raw,par){
+  const bits=[];
+  for(let p of par){let c=range(Math.round((p-8)/80),0,3);bits.push(c>>1,c&1)}
+  let S=new Uint16Array(T*2+1);
+  for(let i=0;i<T;i++){
+    let a=2*i+1, d=toNum(bits.slice(13*i,13*i+13));
+    for(let j=0;j<K;j++)if(q[j]&1)d^=exp[(a*j)%N];
+    S[a]=d;
+  }
+  for(let j=1;j<=T;j++)if(S[j])S[2*j]=exp[2*log[S[j]]];
+  let C=new Uint16Array(2*T+1); C[0]=1;
+  let B=C.slice(),len=0,shift=1,prev=1;
+  for(let n=1;n<=2*T;n++){
+    let d=S[n];
+    for(let j=1;j<=len;j++)if(C[j]&&S[n-j])d^=exp[log[C[j]]+log[S[n-j]]];
+    if(!d){shift++;continue}
+    let old=C.slice(),m=(log[d]-log[prev]+N)%N;
+    for(let j=0;j+shift<=2*T;j++)if(B[j])C[j+shift]^=exp[log[B[j]]+m];
+    if(2*len<=n-1){len=n-len;B=old;prev=d;shift=1}else shift++;
+  }
+  if(!len||len>T)return 0;
+  let hits=[];
+  for(let j=0;j<K;j++){
+    let v=1;
+    for(let l=1;l<=len;l++)if(C[l])v^=exp[(log[C[l]]+N*T-j*l)%N];
+    if(!v)hits.push(j);
+  }
+  if(hits.length!==len)return 0;
+  for(const j of hits){
+    const old=q[j];q[j]+=(!old||(old<7&&raw[j]>8+34*old))?1:-1;
+  }
+  return len;
+}
+function decodeFrame(im){
+  let {data,width:w,height:h}=im;
+  if(Math.abs(w/h-9/16)>.006)throw Error('需要完整的 9∶16 画面，请去掉黑边和播放界面。');
+  let validHeader=false;
+  for(const tap of [[-1.5,-.5,.5,1.5],[-2.25,-1.35,-.45,.45,1.35,2.25]]){
+    const X=Array.from({length:114},(_,i)=>tap.map(t=>Math.floor((52+8*i+t)*w/1080)));
+    const Y=Array.from({length:81},(_,i)=>tap.map(t=>w*Math.floor((644+8*i+t)*h/1920)));
+    function read(i,j){
+      let s=0;
+      for(let y of Y[j])for(let x of X[i]){
+        let o=(x+y)*4;s+=Math.round(.2126*data[o]+.7152*data[o+1]+.0722*data[o+2]);
+      }
+      return s/(tap.length**2);
+    }
+    const b=Array.from({length:56},(_,j)=>+(read(1+j,76)+read(57+j,76)>254));
+    if(toNum(b.slice(0,11))!==0x5ad)continue;
+    validHeader=true;
+    let edit=b[11],step=toNum(b.slice(12,24)),expected=toNum(b.slice(24,56));
+    let raw=new Float32Array(K),q=new Uint8Array(K);
+    for(let k=0,a=0;k<40;k++){
+      let x0=k%8*14+(k%8>=4?2:0),y0=Math.floor(k/8)*15;
+      for(let y=0;y<14;y++)for(let x=0;x<14;x++,a++){
+        raw[a]=read(x0+x,y0+y);q[a]=range(Math.round((raw[a]-8)/34),0,7);
+      }
+    }
+    let fixed=0;
+    if(crc(q)!==expected)fixed=recover(q,raw,Array.from({length:448},(_,i)=>read(1+i%112,77+Math.floor(i/112))));
+    if(crc(q)===expected)return {q,edit,step,expected,fixed};
+  }
+  throw Error(validHeader?'这一帧校验失败，请换一帧或换用原片。':'找不到校验带，请选择配套原片或完整原帧。');
+}
+function prepare(im){
+  let m=0,cx=0,cy=0,s=0,dy2=0;
+  for(let j=0;j<784;j++){m+=im[j];cx+=(j%28)*im[j];cy+=Math.floor(j/28)*im[j]}
+  if(m<30)return null;
+  cx/=m;cy/=m;
+  for(let j=0;j<784;j++){
+    let dy=Math.floor(j/28)-cy;
+    s+=im[j]*(j%28-cx)*dy;dy2+=im[j]*dy*dy;
+  }
+  s/=Math.max(.0255,dy2);
+  let out=new Float64Array(196);
+  for(let y=0;y<28;y++)for(let x=0;x<28;x++){
+    let u=cx+x-13.5+s*(y-13.5),v=cy+y-13.5;
+    for(let i=Math.floor(u);i<=Math.floor(u)+1;i++)for(let j=Math.floor(v);j<=Math.floor(v)+1;j++){
+      if(i>=0&&j>=0&&i<28&&j<28)out[(y>>1)*14+(x>>1)]+=im[i+j*28]/1020*(1-Math.abs(i-u))*(1-Math.abs(j-v));
+    }
+  }
+  return out;
+}
+function distances(x,q){
+  return Array.from({length:40},(_,k)=>{
+    let s=0;for(let j=0;j<196;j++)s+=(x[j]-q[k*196+j]/7)**2;
+    return s;
+  });
+}
+
+const $=id=>document.getElementById(id), all=s=>[...document.querySelectorAll(s)];
+const media=$('media'),time=$('time'),slot=$('slot'),pad=$('pad'),pen=pad.getContext('2d',{willReadFrequently:true}),grid=$('grid').getContext('2d');
+const src=document.createElement('canvas'),srcCtx=src.getContext('2d',{willReadFrequently:true});
+const inputExamples=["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"];
+const target=31*196+62;
+let snapshot=null,weights=null,test=null,sample=-1,dragging=false,sourceURL=null,isMovie=false,frameId=-1,continuous=false;
+const msg=(s,err=false)=>{$('msg').textContent=s;$('msg').className=err?'error':''};
+function paintGrid(win){
+  grid.fillStyle='#101010';grid.fillRect(0,0,840,540);
+  if(!weights){
+    grid.textAlign='center';grid.fillStyle='#eeeadd';grid.font='bold 34px system-ui';grid.fillText('选择原片，读出这一帧',420,248);
+    grid.fillStyle='#a5a399';grid.font='23px monospace';grid.fillText('40  ×  14  ×  14',420,305);return;
+  }
+  for(let k=0;k<40;k++){
+    const x=45+(k%8)*91+(k%8>=4?27:0),y=12+Math.floor(k/8)*108;
+    if(k%4===0){
+      grid.font='bold 25px monospace';grid.textAlign='right';grid.fillStyle='#f5f2e6';grid.fillText(String(k/4),x-10,y+50);
+    }
+    for(let j=0;j<196;j++){
+      let v=8+weights[k*196+j]*34;
+      grid.fillStyle='rgb('+v+','+v+','+v+')';grid.fillRect(x+j%14*6,y+Math.floor(j/14)*6,6,6);
+    }
+    if(k===win){grid.lineWidth=5;grid.strokeStyle='#fd4519';grid.strokeRect(x-2,y-2,88,88)}
+    if(k===31){grid.lineWidth=2;grid.strokeStyle='#ffdc15';grid.strokeRect(x+35,y+23,8,8)}
+  }
+}
+function predict(){
+  const d=weights&&test?distances(test,weights):null;
+  let win=d?d.indexOf(Math.min(...d)):-1,guess=win>>2;
+  $('digit').textContent=d?guess:'—';$('miniGuess').textContent='预测 '+(d?guess:'—');
+  $('bestname').textContent=d?'第 '+(1+win%4)+' 张字模':(weights?'等你下笔':'等待模型');
+  $('best').textContent=d?d[win].toFixed(2):'—';
+  paintGrid(win);
+  $('scores').replaceChildren();
+  for(let k=0;k<10;k++){
+    let cell=document.createElement('div'),num=document.createElement('b'),value=document.createElement('span');
+    if(k===guess)cell.className='win';
+    num.textContent=k;value.textContent=d?Math.min(...d.slice(k*4,k*4+4)).toFixed(2):'—';
+    cell.append(num,value);$('scores').append(cell);
+  }
+}
+function adjust(){
+  if(!snapshot)return;
+  let v=+slot.value;weights[target]=v;
+  let changed=v!==snapshot.q[target];
+  $('undo').disabled=!changed;
+  $('slotVal').textContent=v+' / 7';
+  $('slotNote').textContent=changed?'本地修改　'+snapshot.q[target]+' → '+v:'原帧值 '+v+'　试试拖到 0';
+  $('mode').textContent=changed?'本地修改 · 1 格':snapshot.edit?'片中手动修改 · 1 格':'训练快照 · 7,840 格';
+  $('hash').textContent=(changed?'副本 CRC32  ':'CRC32  ')+hex(crc(weights));
+  predict();
+}
+slot.oninput=()=>{stop();adjust()};
+$('undo').onclick=()=>{if(snapshot){slot.value=snapshot.q[target];adjust()}};
+function reset(){
+  snapshot=weights=null;$('lensPanel').hidden=true;
+  $('save').disabled=$('undo').disabled=slot.disabled=true;
+  $('step').textContent='STEP  —';$('slotVal').textContent='— / 7';$('hash').textContent='CRC32  —';
+  $('mode').textContent='等待校验';$('slotNote').textContent='选最终模型，把 6 拖到 0。';slot.value=0;predict();
+}
+let playlist=[],timer=null,playing=false,waiting=false;
+function stop(){
+  playing=false;clearTimeout(timer);playlist=[];$('watch').textContent='▶ 看它学';$('watch').classList.remove('on');
+}
+function playNext(){
+  if(!playing)return;
+  if(!playlist.length){stop();return}
+  seek(playlist.shift(),true);
+}
+function playLearn(){
+  if(playing){stop();return}
+  if(waiting||!isMovie)return;
+  const queue=continuous
+    ? [0,1,2,3,4,5,6,8,10,11,14,17,20,24,27,31,36,42,47,51,58,66,74,75,90,120,160,200,245,300,320,350,400,450,500,600,700,800,900,1050,1200,1400,1600,1800,2100,2400,2700,3000,3300,3600]
+    : [3975, 3983, 3992, 4001, 4009, 4018, 4027, 4036, 4044, 4053, 4062, 4071, 4079, 4088, 4097, 4106, 4114, 4123, 4132, 4141, 4149, 4158, 4167, 4176, 4184, 4193, 4202, 4211, 4219, 4228, 4237, 4246, 4254, 4263, 4272, 4281, 4289, 4298, 4307, 4316, 4324, 4333, 4342, 4351, 4359, 4368, 4377, 4386, 4394, 4403, 4412, 4421, 4429, 4438, 4447, 4456, 4464, 4473, 4482, 4491, 4499, 4508, 4517, 4526];
+  playlist=queue.filter(x=>x<=+time.max);playing=true;$('watch').textContent='Ⅱ 暂停';$('watch').classList.add('on');
+  playNext();
+}
+$('watch').onclick=playLearn;
+function magnify(w,h) {
+  const left=Math.round(896*w/1080),top=Math.round(1032*h/1920);
+  const width=Math.round(904*w/1080)-left,height=Math.round(1040*h/1920)-top;
+  if(width<1||height<1)return;
+  const a=srcCtx.getImageData(left,top,width,height).data,ctx=$('lens').getContext('2d');
+  let b=0;
+  ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold '+Math.floor(129/Math.max(width,height))+'px monospace';
+  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+    const j=(y*width+x)*4,v=Math.round(.2126*a[j]+.7152*a[j+1]+.0722*a[j+2]);
+    b+=v;
+    const dx=256/width,dy=256/height;
+    ctx.fillStyle='rgb('+v+','+v+','+v+')';ctx.fillRect(x*dx,y*dy,Math.ceil(dx),Math.ceil(dy));
+    ctx.fillStyle=v<127?'#faf7ee':'#151310';ctx.fillText(v,(x+.5)*dx,(y+.54)*dy);
+  }
+  b/=width*height;
+  let direct=range(Math.round((b-8)/34),0,7);
+  $('scaleTitle').textContent='原帧 '+width+' × '+height+' 像素 · 均值 '+b.toFixed(1);
+  $('value').textContent='('+b.toFixed(1)+' − 8) ÷ 34';
+  $('math').textContent='就近取档 '+direct+'。校验后权重 '+snapshot.q[target]+' / 7 ≈ '+(snapshot.q[target]/7).toFixed(3);
+  $('lensPanel').hidden=false;
+}
+function readFrame(el,retry=0){
+  let w=el.videoWidth||el.naturalWidth,h=el.videoHeight||el.naturalHeight;
+  if(!w||!h){waiting=false;stop();reset();msg('画面尺寸无效，请重新选择。',true);return}
+  if(w*h>16000000){waiting=false;stop();reset();msg('请选择 1080 × 1920 的原始画面。',true);return}
+  if(src.width!==w||src.height!==h){src.width=w;src.height=h}
+  try{
+    srcCtx.drawImage(el,0,0,w,h);
+    $('thumb').getContext('2d').drawImage(src,0,0,180,320);
+    $('source').hidden=false;$('info').textContent=w+' × '+h+(isMovie?'　MP4':'　单帧');
+    snapshot=decodeFrame(srcCtx.getImageData(0,0,w,h));
+    if(continuous&&snapshot.step!==frameId)throw Error("帧定位不一致，请重新选择步数。");
+    weights=snapshot.q.slice();magnify(w,h);
+    $('step').textContent='STEP '+String(snapshot.step).padStart(4,'0');
+    slot.disabled=$('save').disabled=false;slot.value=weights[target];
+    msg('原帧校验通过　·　'+(snapshot.fixed?'已纠正 '+snapshot.fixed+' 格':'7,840 个权重已还原')+'　·　'+(isMovie?continuous?'逐步训练版':'可拖动时间轴':'已读取单帧'));
+    waiting=false;adjust();
+    if(playing){
+      if(!playlist.length)stop();
+      else timer=setTimeout(playNext,[0,5,75,300].includes(snapshot.step)?675:148);
+    }
+  }catch(e){
+    reset();
+    if(el===media&&retry<5){
+      const requested=frameId,file=sourceURL;
+      setTimeout(()=>{if(file===sourceURL&&frameId===requested&&!media.seeking&&!snapshot)readFrame(media,retry+1)},45+25*retry);
+    }else {waiting=false;stop();msg(e.message,true)}
+  }
+}
+function movieControls(on){
+  $('watch').disabled=!on;if(!on){waiting=false;stop()}
+  $('transport').hidden=!(continuous&&on);$('cuts').hidden=continuous&&on;time.disabled=!on;all('[data-t]').forEach(el=>el.disabled=!on);
+  if(!on){$('secs').textContent='—';time.value=0;all('[data-t]').forEach(b=>b.classList.remove('on'))}
+}
+function seek(id,auto=false){
+  if(!auto)stop();
+  if(!isMovie||media.readyState<1)return;
+  frameId=range(id,0,+time.max);time.value=frameId;if(continuous)$('goto').value=frameId;
+  $('secs').textContent=(frameId/30).toFixed(2)+' s　/　'+media.duration.toFixed(1)+' s';
+  all('[data-t]').forEach(el=>el.classList.toggle('on',Math.round(+el.dataset.t*30)===frameId));
+  waiting=true;
+  if(!auto){reset();msg('读取画面…')}
+  else{$('save').disabled=$('undo').disabled=slot.disabled=true}
+  const targetTime=Math.max(0,Math.min((frameId+.25)/30,media.duration-.001));
+  if(!media.seeking&&media.readyState>=2&&Math.abs(media.currentTime-targetTime)<.0001)readFrame(media);
+  else media.currentTime=targetTime;
+}
+time.oninput=()=>seek(+time.value);
+$('prev').onclick=()=>seek(frameId-1);$('next').onclick=()=>seek(frameId+1);
+$('last').onclick=()=>seek(+time.max);$('jump').onclick=()=>seek(Math.round(+$('goto').value));
+$('goto').onkeydown=e=>{if(e.key==='Enter')$('jump').click()};
+all('[data-t]').forEach(b=>b.onclick=()=>seek(Math.round(+b.dataset.t*30)));
+media.onloadedmetadata=()=>{
+  if(!isMovie||media.currentSrc!==sourceURL)return;
+  time.max=Math.max(0,Math.round(media.duration*30)-1);
+  continuous=+time.max===3600;movieControls(true);seek(continuous?3600:Math.min(+time.max,+time.max));
+};
+media.onseeked=()=>{if(isMovie&&waiting&&!media.seeking&&media.currentSrc===sourceURL)readFrame(media)};
+media.onerror=()=>{if(isMovie){reset();movieControls(false);msg('这个浏览器读不了该视频。可换用 Chrome、Safari 或完整的 PNG 原帧。',true)}};
+function openFile(file){
+  if(!file)return;stop();waiting=false;
+  isMovie=false;continuous=false;media.removeAttribute('src');media.load();
+  if(sourceURL)URL.revokeObjectURL(sourceURL);
+  let url=sourceURL=URL.createObjectURL(file);$('filename').textContent=file.name;$('source').hidden=true;
+  reset();movieControls(false);msg('正在读取本地文件…');
+  if(file.type.startsWith('image/')||/\.(png|webp|jpe?g)$/i.test(file.name)){
+    let img=new Image();
+    img.onload=()=>{if(url===sourceURL)readFrame(img)};
+    img.onerror=()=>{if(url===sourceURL)msg('无法读取图片，请换用完整的 PNG 原帧。',true)};
+    img.src=url;
+  }else{isMovie=true;media.src=url;media.load()}
+}
+$('file').onchange=e=>{openFile(e.target.files[0]);e.target.value=''};
+document.ondragover=e=>{e.preventDefault();document.body.classList.add('drag')};
+document.ondragleave=e=>{if(!e.relatedTarget)document.body.classList.remove('drag')};
+document.ondrop=e=>{e.preventDefault();document.body.classList.remove('drag');openFile(e.dataTransfer.files[0])};
+$('save').onclick=()=>{
+  if(!weights)return;
+  let value={type:'mnist-prototype-3bit',step:snapshot.step,frameEdit:!!snapshot.edit,localEdit:weights[target]!==snapshot.q[target],originalCRC32:hex(snapshot.expected),crc32:hex(crc(weights)),shape:[10,4,14,14],scale:1/7,codes:Array.from(weights)};
+  let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(value)],{type:'application/json'}));a.download='pixel40-step-'+snapshot.step+'-'+value.crc32+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+};
+function blank(){
+  pen.fillStyle='#000';pen.fillRect(0,0,336,336);test=null;sample=-1;
+  $('hint').hidden=false;$('inputType').textContent='自由手写';all('[data-i]').forEach(el=>el.classList.remove('on'));
+}
+function pick(i){
+  blank();sample=i;
+  let a=Uint8Array.from(atob(inputExamples[i]),s=>s.charCodeAt(0));
+  $('hint').hidden=true;
+  $('inputType').textContent=['MNIST #1164','手写轨迹','MNIST #0062'][i];
+  all('[data-i]').forEach(el=>el.classList.toggle('on',i===+el.dataset.i));
+  for(let k=0;k<784;k++){let v=a[k];pen.fillStyle='rgb('+v+','+v+','+v+')';pen.fillRect(k%28*12,Math.floor(k/28)*12,12,12)}
+  test=prepare(a);predict();
+}
+all('[data-i]').forEach(b=>b.onclick=()=>pick(+b.dataset.i));
+$('clear').onclick=()=>{blank();predict()};
+function fromPen(){
+  let raw=pen.getImageData(0,0,336,336).data,l=336,t=336,r=-1,b=-1;
+  for(let y=0,j=0;y<336;y++)for(let x=0;x<336;x++,j+=4)if(raw[j]>28){
+    l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,y);b=Math.max(b,y);
+  }
+  let w=r-l+1,h=b-t+1,scale=20/Math.max(w,h);
+  if(Math.max(w,h)<40){test=null;predict();return}
+  let input=new Float32Array(784);
+  for(let y=t;y<=b;y++)for(let x=l;x<=r;x++){
+    let a=raw[(y*336+x)*4];if(!a)continue;
+    let u=(x-l-w/2)*scale+14,v=(y-t-h/2)*scale+14;
+    for(let i=Math.floor(u);i<=Math.floor(u+scale);i++)for(let j=Math.floor(v);j<=Math.floor(v+scale);j++)
+      input[j*28+i]+=a*(Math.min(i+1,u+scale)-Math.max(i,u))*(Math.min(j+1,v+scale)-Math.max(j,v));
+  }
+  test=prepare(input);predict();
+}
+function point(e){let r=pad.getBoundingClientRect();return [(e.clientX-r.left)*336/r.width,(e.clientY-r.top)*336/r.height]}
+let last,scheduled=false;
+function write(e){
+  if(!dragging)return;
+  let pt=point(e);
+  pen.beginPath();pen.lineWidth=30;pen.lineCap='round';pen.strokeStyle='#fff';
+  pen.moveTo(...last);pen.lineTo(...pt);pen.stroke();last=pt;
+  if(!scheduled){scheduled=true;requestAnimationFrame(()=>{scheduled=false;if(sample===-1)fromPen()})}
+}
+pad.onpointerdown=e=>{
+  if(!e.isPrimary)return;
+  if(sample!==-1)blank();$('hint').hidden=true;
+  pad.setPointerCapture(e.pointerId);dragging=true;last=point(e);write(e);
+};
+pad.onpointermove=e=>{if(e.isPrimary)write(e)};
+pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=e=>{if(e.isPrimary)dragging=false};
+movieControls(false);pick(0);
+</script></body></html>

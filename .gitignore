@@ -1,0 +1,10 @@
+__pycache__/
+*.npz
+*.npy
+*.mp4
+*.wav
+*.mp3
+*.png
+*.csv
+.venv/
+.ruff_cache/
